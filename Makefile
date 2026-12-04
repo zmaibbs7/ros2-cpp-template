@@ -135,10 +135,10 @@ install: ## 检查本地工具链完整性并安装本地 Git hooks（不执行 
 	@printf "\n$(BOLD)提示：$(RESET)若缺失可选工具，可按需通过系统包管理器或 Conda 安装（本命令不执行 sudo）：\n"
 	@printf "  apt:   sudo apt-get install -y clang-format clang-tidy iwyu doxygen\n"
 	@printf "  pip:   pip install --user pre-commit gitlint\n\n"
-	@if [ -d .git ] && command -v pre-commit >/dev/null 2>&1; then \
+	@if [ -e .git ] && command -v pre-commit >/dev/null 2>&1; then \
 		pre-commit install --hook-type pre-commit --hook-type commit-msg; \
 		printf "$(GREEN)[OK]$(RESET) 已安装本地离线 Git hooks。\n"; \
-	elif [ ! -d .git ]; then \
+	elif [ ! -e .git ]; then \
 		printf "$(YELLOW)[INFO]$(RESET) 当前目录尚未初始化 Git 仓库，跳过 hook 挂载（git init 后再执行 make install）。\n"; \
 	else \
 		printf "$(YELLOW)[INFO]$(RESET) 未检测到 pre-commit，跳过 hook 挂载。\n"; \
@@ -154,7 +154,7 @@ preflight: ## 开工前一键基线体检：工具链 + 架构守卫 + Debug 构
 	fi
 	@printf "  cmake:   %s\n" "$$(cmake --version | head -n 1)"
 	@printf "  cxx_std: C++%s\n" "$(CXX_STD)"
-	@if [ -d .git ]; then \
+	@if [ -e .git ]; then \
 		printf "  git:     %s (%s)\n" "$$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo detached)" "$$(git rev-parse --short HEAD 2>/dev/null || echo no-commit)"; \
 	fi
 	$(MAKE) arch-check
@@ -219,36 +219,43 @@ arch-check: ## 运行仓库架构与红线守卫（离线/分层/CMake 3.16/路�
 	@command -v python3 >/dev/null 2>&1 || { printf "$(RED)[ERROR]$(RESET) arch-check 需要 python3。\n"; exit 1; }
 	@python3 .harness/arch-check.py
 
-tidy: ## 对变更文件运行增量 clang-tidy 分析
-	@if ! command -v clang-tidy >/dev/null 2>&1; then \
-		printf "$(YELLOW)[SKIP]$(RESET) 未检测到 clang-tidy，跳过静态分析。\n"; \
+tidy: ## 对变更文件（含关联头文件扩展）运行增量 clang-tidy 分析
+	@command -v clang-tidy >/dev/null 2>&1 || { printf "$(RED)[ERROR]$(RESET) 未找到 clang-tidy（请安装 clang-tidy，或在 VSCode 中执行 Rebuild Container）\n"; exit 1; }
+	@if [ ! -f "$(DEBUG_DIR)/compile_commands.json" ]; then $(MAKE) build; fi
+	@root_re=$$(printf '%s' "$$(pwd -P)" | sed 's/[][\\^$$*+?(){}|.]/\\&/g'); \
+	hdr_filter="^($${root_re}/)?(include/my_project|src)/"; \
+	all_changed=""; \
+	if [ -e .git ]; then \
+		all_changed=$$(git diff --name-only --diff-filter=ACMR HEAD -- include src apps tests benchmarks examples 2>/dev/null | grep -E '\.(h|hpp|hh|hxx|c|cc|cpp|cxx)$$' || true); \
+	fi; \
+	if [ -z "$$all_changed" ]; then \
+		printf "$(CYAN)[INFO]$(RESET) 未检测到变更的 C/C++ 文件，改用全量核心源码扫描...\n"; \
+		clang-tidy -p $(DEBUG_DIR) --header-filter="$$hdr_filter" --extra-arg=-Wno-unknown-warning-option $(SRC_CPP_FILES); \
 	else \
-		if [ ! -f "$(DEBUG_DIR)/compile_commands.json" ]; then $(MAKE) build; fi; \
-		changed=""; \
-		if [ -d .git ]; then \
-			changed=$$(git diff --name-only --diff-filter=ACMR HEAD -- src apps tests benchmarks examples 2>/dev/null | grep -E '\.(c|cc|cpp)$$' || true); \
+		targets=$$(printf '%s\n' "$$all_changed" | grep -E '\.(c|cc|cpp|cxx)$$' || true); \
+		if printf '%s\n' "$$all_changed" | grep -Eq '^include/.*\.(h|hpp|hh|hxx)$$'; then \
+			printf "$(CYAN)[INFO]$(RESET) 检测到 include/ 公共头文件变更，扩展扫描全量源码编译单元...\n"; \
+			targets=$$(printf '%s\n%s\n' "$$targets" "$(SRC_CPP_FILES)"); \
+		elif printf '%s\n' "$$all_changed" | grep -Eq '\.(h|hpp|hh|hxx)$$'; then \
+			printf "$(CYAN)[INFO]$(RESET) 检测到内部头文件变更，自动并入 src/ 关联编译单元扫描...\n"; \
+			src_tus=$$(find src -type f \( -name '*.c' -o -name '*.cc' -o -name '*.cpp' \) | sort); \
+			targets=$$(printf '%s\n%s\n' "$$targets" "$$src_tus"); \
 		fi; \
-		if [ -z "$$changed" ]; then \
-			printf "$(CYAN)[INFO]$(RESET) 未检测到变更的 .cpp 文件，改用全量核心源码扫描...\n"; \
-			clang-tidy -p $(DEBUG_DIR) --header-filter='^(include|src)/' --extra-arg=-Wno-unknown-warning-option $(SRC_CPP_FILES); \
-		else \
-			clang-tidy -p $(DEBUG_DIR) --header-filter='^(include|src)/' --extra-arg=-Wno-unknown-warning-option $$changed; \
-		fi; \
+		unique_targets=$$(printf '%s\n' $$targets | awk 'NF && !seen[$$0]++'); \
+		clang-tidy -p $(DEBUG_DIR) --header-filter="$$hdr_filter" --extra-arg=-Wno-unknown-warning-option $$unique_targets; \
 	fi
 
 tidy-all: ## 对全库源码运行 clang-tidy 静态分析
 	@command -v clang-tidy >/dev/null 2>&1 || { printf "$(RED)[ERROR]$(RESET) 未找到 clang-tidy\n"; exit 1; }
 	@if [ ! -f "$(DEBUG_DIR)/compile_commands.json" ]; then $(MAKE) build; fi
-	clang-tidy -p $(DEBUG_DIR) --header-filter='^(include|src)/' --extra-arg=-Wno-unknown-warning-option $(SRC_CPP_FILES)
+	@root_re=$$(printf '%s' "$$(pwd -P)" | sed 's/[][\\^$$*+?(){}|.]/\\&/g'); \
+	clang-tidy -p $(DEBUG_DIR) --header-filter="^($${root_re}/)?(include/my_project|src)/" --extra-arg=-Wno-unknown-warning-option $(SRC_CPP_FILES)
 
 iwyu: ## 对变更文件运行增量 IWYU 头文件依赖检查
-	@if ! command -v include-what-you-use >/dev/null 2>&1; then \
-		printf "$(YELLOW)[SKIP]$(RESET) 未检测到 include-what-you-use，跳过头文件依赖检查。\n"; \
-	else \
-		command -v python3 >/dev/null 2>&1 || { printf "$(RED)[ERROR]$(RESET) iwyu 需要 python3。\n"; exit 1; }; \
-		if [ ! -f "$(DEBUG_DIR)/compile_commands.json" ]; then $(MAKE) build; fi; \
-		python3 .harness/run-iwyu.py --build-dir $(DEBUG_DIR) --jobs $(JOBS) --optional; \
-	fi
+	@command -v include-what-you-use >/dev/null 2>&1 || { printf "$(RED)[ERROR]$(RESET) 未找到 include-what-you-use（请安装 iwyu，或在 VSCode 中执行 Dev Containers: Rebuild Container）\n"; exit 1; }
+	@command -v python3 >/dev/null 2>&1 || { printf "$(RED)[ERROR]$(RESET) iwyu 需要 python3。\n"; exit 1; }
+	@if [ ! -f "$(DEBUG_DIR)/compile_commands.json" ]; then $(MAKE) build; fi
+	python3 .harness/run-iwyu.py --build-dir $(DEBUG_DIR) --jobs $(JOBS)
 
 iwyu-all: ## 对全库源码运行 IWYU 头文件依赖检查
 	@command -v include-what-you-use >/dev/null 2>&1 || { printf "$(RED)[ERROR]$(RESET) 未找到 include-what-you-use\n"; exit 1; }

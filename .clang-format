@@ -1,17 +1,42 @@
 ---
+# Modern C++ (C++17/20) 代码格式化基线配置（对标 Google / Autoware / Abseil 工程实践）
 Language: Cpp
 BasedOnStyle: Google
-Standard: c++17
+# 自动感知 C++17 / C++20 语法（契合 CXX_STD=17|20 切换，并向下兼容 Clang 10+）
+Standard: Auto
 ColumnLimit: 100
 IndentWidth: 2
 AccessModifierOffset: -1
+
+# 显式锁定指针与引用左对齐（int* ptr / const T& ref），关闭启发式猜测防跨文件风格漂移
 DerivePointerAlignment: false
 PointerAlignment: Left
-ReferenceAlignment: Left
-SortIncludes: CaseSensitive
-IncludeBlocks: Regroup
+
+# 命名空间不额外缩进以节省有效列宽，并自动维护尾注（}  // namespace xxx）
 NamespaceIndentation: None
+FixNamespaceComments: true
+
+# 禁止控制流与代码块压成单行，保障 gdb 单步断点与覆盖率统计行级精确
+AllowShortBlocksOnASingleLine: Never
 AllowShortFunctionsOnASingleLine: Empty
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false
+
+# 头文件按 4 层契约自动分组并组内区分大小写排序（继承 Google 默认的 SortIncludes 区分大小写行为，
+# 规避 VSCode YAML 插件按 Clang 21 Schema 将顶层 SortIncludes 误校验为 Object 类型告警）：
+#   0. 当前 .cpp 关联的同名头文件（由 IncludeIsMainRegex 自动置顶）
+#   1. C / POSIX / Linux 系统头文件（如 <unistd.h>, <pthread.h>, <sys/socket.h>）
+#   2. C++ 标准库头文件（无路径斜杠与后缀，如 <cstdint>, <memory>, <vector>）
+#   3. 第三方依赖库头文件（带目录前缀，如 <gtest/gtest.h>, <Eigen/Dense>, <spdlog/spdlog.h>）
+#   4. 本项目头文件（双引号 "..."，如 "my_project/core/engine.hpp"）
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^<([a-z0-9_.-]+\.h|(sys|arpa|netinet|linux|asm)/.*\.h)>'
+    Priority: 1
+  - Regex: '^<[a-z0-9_]+>'
+    Priority: 2
+  - Regex: '^<.*>'
+    Priority: 3
+  - Regex: '.*'
+    Priority: 4
 ...

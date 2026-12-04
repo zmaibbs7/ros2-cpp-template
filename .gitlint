@@ -1,6 +1,8 @@
+# Git Commit Message 离线门禁配置（与 .agents/skills/git-commit-style/SKILL.md 严格对齐）
 [general]
 contrib=contrib-title-conventional-commits
 ignore=body-is-missing
+regex-style-search=true
 ignore-merge-commits=true
 ignore-revert-commits=true
 ignore-fixup-commits=true
@@ -9,8 +11,17 @@ ignore-squash-commits=true
 [title-max-length]
 line-length=72
 
+[title-must-not-contain-word]
+words=WIP,wip,TODO,FIXME,TMP
+
 [body-max-line-length]
 line-length=100
+
+[body-min-length]
+min-length=8
+
+[ignore-body-lines]
+regex=(^Refs:|^Fixes:|^BREAKING CHANGE:|^Co-authored-by:|https?://)
 
 [contrib-title-conventional-commits]
 types=feat,fix,perf,refactor,docs,test,build,ci,style,chore,revert

@@ -2,27 +2,47 @@
 # include-what-you-use (IWYU) 头文件映射配置
 #
 # 用途：
-#   将三方库的私有内部头文件（private headers）映射至官方对外聚合头文件
-#   （public headers），避免 IWYU 误报要求用户直接包含 `gtest/internal/...`
-#   或 `benchmark/export.h` 等非公开内部实现头。
+#   将三方库（GTest/GMock、Google Benchmark、Eigen、spdlog、fmt、nlohmann/json）
+#   以及 glibc 细分私有头（如 bits/stdint-*.h）映射至官方稳定公共聚合头文件，
+#   避免 IWYU 误报要求直接包含 `detail/`、`internal/`、`src/` 等非公开实现头。
+#
+# 注意事项（避坑说明）：
+#   IWYU 默认已加载内置的 `iwyu.gcc.imp`（含 `stl.c.headers.imp`，已将 `<assert.h>`、
+#   `<stdint.h>` 等标准 C 头注册为 `public` 并双向兼容 `<cassert>`、`<cstdint>`）。
+#   切勿在本文件中将这些已注册为 `public` 的 C 头重复声明为 `"private"`，否则会触发
+#   IWYU 内部 `iwyu_include_picker.cc` 的可见性冲突断言（SIGABRT）。
 #
 # 下游项目扩展方式：
 #   在下方 JSON 数组中追加规则（支持 `#` 行注释与 `@` 开头的 POSIX ERE 正则）：
 #     { "include": ["@[\"<]your_lib/detail/.*[\">]", "private", "<your_lib/your_lib.hpp>", "public"] }
 #   或映射特定符号：
 #     { "symbol": ["YourSymbol", "private", "<your_lib/your_lib.hpp>", "public"] }
-#   参考文档：include-what-you-use 官方 IWYUMappings 说明。
 # ==============================================================================
 [
-  # GoogleTest: 将 gtest-*/gtest_*/internal 私有头映射至公共聚合头 <gtest/gtest.h>
+  # 1. glibc 细分定宽整数私有头 -> C++ <cstdint>
+  { "include": ["@[\"<]bits/stdint-.*\\.h[\">]", "private", "<cstdint>", "public"] },
+
+  # 2. GoogleTest & GoogleMock: 将内部及子头文件映射至公共聚合头
   { "include": ["@[\"<]gtest/gtest-.*\\.h[\">]", "private", "<gtest/gtest.h>", "public"] },
   { "include": ["@[\"<]gtest/gtest_.*\\.h[\">]", "private", "<gtest/gtest.h>", "public"] },
   { "include": ["@[\"<]gtest/internal/.*[\">]", "private", "<gtest/gtest.h>", "public"] },
+  { "include": ["@[\"<]gmock/gmock-.*\\.h[\">]", "private", "<gmock/gmock.h>", "public"] },
+  { "include": ["@[\"<]gmock/gmock_.*\\.h[\">]", "private", "<gmock/gmock.h>", "public"] },
+  { "include": ["@[\"<]gmock/internal/.*[\">]", "private", "<gmock/gmock.h>", "public"] },
 
-  # Google Benchmark: 将内部及子头文件映射至公共聚合头 <benchmark/benchmark.h>
+  # 3. Google Benchmark: 将内部及子头文件映射至公共聚合头 <benchmark/benchmark.h>
   { "include": ["@[\"<]benchmark/benchmark_.*\\.h[\">]", "private", "<benchmark/benchmark.h>", "public"] },
   { "include": ["@[\"<]benchmark/export\\.h[\">]", "private", "<benchmark/benchmark.h>", "public"] },
   { "include": ["@[\"<]benchmark/macros\\.h[\">]", "private", "<benchmark/benchmark.h>", "public"] },
   { "include": ["@[\"<]benchmark/reporter\\.h[\">]", "private", "<benchmark/benchmark.h>", "public"] },
-  { "include": ["@[\"<]benchmark/internal/.*[\">]", "private", "<benchmark/benchmark.h>", "public"] }
+  { "include": ["@[\"<]benchmark/internal/.*[\">]", "private", "<benchmark/benchmark.h>", "public"] },
+
+  # 4. 机器人与中台高频三方库预置映射（未引入对应库时零开销，引入后开箱防内部头误报）
+  { "include": ["@[\"<]Eigen/src/Core/.*[\">]", "private", "<Eigen/Core>", "public"] },
+  { "include": ["@[\"<]Eigen/src/Geometry/.*[\">]", "private", "<Eigen/Geometry>", "public"] },
+  { "include": ["@[\"<]Eigen/src/.*[\">]", "private", "<Eigen/Dense>", "public"] },
+  { "include": ["@[\"<]spdlog/details/.*[\">]", "private", "<spdlog/spdlog.h>", "public"] },
+  { "include": ["@[\"<]fmt/detail/.*[\">]", "private", "<fmt/format.h>", "public"] },
+  { "include": ["@[\"<]fmt/base\\.h[\">]", "private", "<fmt/core.h>", "public"] },
+  { "include": ["@[\"<]nlohmann/detail/.*[\">]", "private", "<nlohmann/json.hpp>", "public"] }
 ]

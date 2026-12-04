@@ -6,6 +6,7 @@
 static void BM_EngineStep(benchmark::State& state) {
   my_project::core::Engine engine;
   for (auto _ : state) {
+    (void)_;
     auto snapshot = engine.step(1.0);
     benchmark::DoNotOptimize(snapshot);
   }

@@ -169,7 +169,7 @@ cpp-template/
 * **代码格式强校验（`clang-format`）**：对暂存区变更的 `.h` / `.hpp` / `.c` / `.cpp` 文件执行本机 `clang-format` 检查与格式化。
 * **增量静态分析强拦截（`clang-tidy`）**：在 `commit` 前对暂存区变更代码执行严格静态检查，并内建两项防呆保障解决痛点：
   1. **编译数据库自动就绪**：若检测到根目录尚未生成 `compile_commands.json`（如刚克隆仓库修改后首次提交），门禁自动触发一次轻量 CMake Configure 生成编译数据库，避免因缺少文件报错中断。
-  2. **头文件变更精准覆盖与边界隔离**：限定 `-header-filter=^(include|src)/` 屏蔽系统与三方库头文件噪声；当暂存区包含 `.cpp` 时直接增量扫描，当仅修改公共/私有 `.hpp` 头文件时自动关联对应编译参数执行检查，确保头文件改动同样受控。
+  2. **头文件变更精准覆盖与边界隔离**：根目录 `.clang-tidy` 提供 IDE 静态过滤兜底，`Makefile` 与 `pre-commit` 在运行时动态锚定仓库根目录生成 `--header-filter="^($root/)?(include/my_project|src)/"`，即使仓库置于 `ros2_ws/src/` 下也能精准覆盖自有公共/私有头并隔离 `/usr/src`、`third_party` 与 `build/_deps` 噪声；当仅修改 `.hpp` 头文件时自动并入关联 `.cpp` 编译单元执行检查。
 * **头文件依赖增量强拦截（`include-what-you-use` / IWYU）**：结合根目录 `.iwyu.imp` 映射规则与 `.harness/run-iwyu.py`，在 `commit` 前复用 `build/debug/compile_commands.json`（缺失时自动执行轻量 CMake Configure）对暂存区变更的 C++ 源码与关联头文件执行依赖检查，拦截冗余 `#include` 与隐式传递依赖；同时通过 `cmake/Iwyu.cmake` 提供默认关闭的 `MY_PROJECT_ENABLE_IWYU` 目标级开关，按需挂载至自有目标而不拖慢常规开发与 `colcon build`。
 * **公共 API 注释强门禁（Doxygen `check-docs`）**：当暂存区涉及 `include/` 目录下的公共头文件变更时，自动触发毫秒级的 `check-docs` 检查（`GENERATE_HTML=NO`、`WARN_IF_UNDOCUMENTED=YES`、`WARN_NO_PARAMDOC=YES`、`WARN_AS_ERROR=YES`），任何未注释的公开类、函数或参数不一致均直接阻断提交。
 * **提交信息规范检查（`gitlint`）**：挂载于 `commit-msg` 钩子，强制规范团队提交日志格式（如 Conventional Commits）。

@@ -31,29 +31,47 @@ repos:
         entry: >
           bash -euo pipefail -c '
             command -v clang-tidy >/dev/null 2>&1 || { echo "[ERROR] clang-tidy not found"; exit 1; }
-            if [ ! -f compile_commands.json ]; then
-              echo "[pre-commit] compile_commands.json missing; configuring build/debug..."
+            if [ ! -f build/debug/compile_commands.json ]; then
+              echo "[pre-commit] build/debug/compile_commands.json missing; configuring build/debug..."
               mkdir -p build && touch build/COLCON_IGNORE
-              cmake -S . -B build/debug -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
+              cmake_gen=()
+              [ ! -f build/debug/CMakeCache.txt ] && command -v ninja >/dev/null 2>&1 && cmake_gen=(-G Ninja)
+              cmake "${cmake_gen[@]}" -S . -B build/debug -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
               ln -sfn build/debug/compile_commands.json compile_commands.json
             fi
-            cpp_files=()
-            hpp_files=()
+            root_re=$(printf "%s" "$(pwd -P)" | sed "s/[][\\\\^\$*+?(){}|.]/\\\\&/g")
+            hdr_filter="^(${root_re}/)?(include/my_project|src)/"
+            targets=()
+            expand_all=false
+            expand_src=false
             for f in "$@"; do
               case "$f" in
-                *.h|*.hpp) hpp_files+=("$f") ;;
-                *.c|*.cc|*.cpp) cpp_files+=("$f") ;;
+                include/*.h|include/*.hpp)
+                  expand_all=true
+                  ;;
+                *.h|*.hpp)
+                  expand_src=true
+                  ;;
+                *.c|*.cc|*.cpp)
+                  targets+=("$f")
+                  ;;
               esac
             done
-            if [ ${#cpp_files[@]} -gt 0 ]; then
-              clang-tidy -p build/debug --header-filter="^(include|src)/" --extra-arg=-Wno-unknown-warning-option "${cpp_files[@]}"
+            if [ "$expand_all" = true ]; then
+              while IFS= read -r src_f; do
+                [ -n "$src_f" ] && targets+=("$src_f")
+              done < <(find src apps tests examples -type f \( -name "*.c" -o -name "*.cc" -o -name "*.cpp" \) | sort)
+            elif [ "$expand_src" = true ]; then
+              while IFS= read -r src_f; do
+                [ -n "$src_f" ] && targets+=("$src_f")
+              done < <(find src -type f \( -name "*.c" -o -name "*.cc" -o -name "*.cpp" \) | sort)
             fi
-            if [ ${#hpp_files[@]} -gt 0 ]; then
-              # 针对纯头文件改动，扫描 src/ 下对应翻译单元以获得完整编译上下文
-              mapfile -t all_srcs < <(find src -name "*.cpp" | sort)
-              if [ ${#all_srcs[@]} -gt 0 ]; then
-                clang-tidy -p build/debug --header-filter="^(include|src)/" --extra-arg=-Wno-unknown-warning-option "${all_srcs[@]}"
-              fi
+            if [ ${#targets[@]} -gt 0 ]; then
+              unique_targets=()
+              while IFS= read -r ut; do
+                [ -n "$ut" ] && unique_targets+=("$ut")
+              done < <(printf "%s\n" "${targets[@]}" | awk "NF && !seen[\$0]++")
+              clang-tidy -p build/debug --header-filter="$hdr_filter" --extra-arg=-Wno-unknown-warning-option "${unique_targets[@]}"
             fi
           ' --
         language: system
@@ -67,7 +85,9 @@ repos:
             if [ ! -f build/debug/compile_commands.json ]; then
               echo "[pre-commit] build/debug/compile_commands.json missing; configuring build/debug..."
               mkdir -p build && touch build/COLCON_IGNORE
-              cmake -S . -B build/debug -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
+              cmake_gen=()
+              [ ! -f build/debug/CMakeCache.txt ] && command -v ninja >/dev/null 2>&1 && cmake_gen=(-G Ninja)
+              cmake "${cmake_gen[@]}" -S . -B build/debug -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
               ln -sfn build/debug/compile_commands.json compile_commands.json
             fi
             python3 .harness/run-iwyu.py --build-dir build/debug "$@"
@@ -82,7 +102,9 @@ repos:
             command -v doxygen >/dev/null 2>&1 || { echo "[ERROR] doxygen not found"; exit 1; }
             if [ ! -f build/debug/docs/Doxyfile.check ]; then
               mkdir -p build && touch build/COLCON_IGNORE
-              cmake -S . -B build/debug -DCMAKE_BUILD_TYPE=Debug >/dev/null
+              cmake_gen=()
+              [ ! -f build/debug/CMakeCache.txt ] && command -v ninja >/dev/null 2>&1 && cmake_gen=(-G Ninja)
+              cmake "${cmake_gen[@]}" -S . -B build/debug -DCMAKE_BUILD_TYPE=Debug >/dev/null
             fi
             cmake --build build/debug --target check-docs
           '
