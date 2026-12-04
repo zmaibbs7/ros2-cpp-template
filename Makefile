@@ -26,8 +26,8 @@ RED    := \033[31m
 BOLD   := \033[1m
 RESET  := \033[0m
 
-.PHONY: help init install build release relwithdebinfo test bench clean \
-        format check-format tidy tidy-all doxygen docs asan tsan check \
+.PHONY: help init install preflight build release relwithdebinfo test bench clean \
+        format check-format arch-check tidy tidy-all doxygen docs asan tsan check \
         commit review push summary
 
 # 内部复用：确保 build/COLCON_IGNORE 存在并刷新根目录 compile_commands.json 软链
@@ -51,7 +51,8 @@ help: ## 展示彩色分类命令帮助菜单
 	@printf "$(BOLD)$(GREEN)[引导与项目派生]$(RESET)\n"
 	@printf "  $(CYAN)make help$(RESET)                   展示本帮助菜单\n"
 	@printf "  $(CYAN)make init NAME=<pkg>$(RESET)        一键派生新工程（替换命名空间/目录/package.xml/宏前缀）\n"
-	@printf "  $(CYAN)make install$(RESET)                检查本地工具链完整性并挂载离线 Git hooks（不执行 sudo）\n\n"
+	@printf "  $(CYAN)make install$(RESET)                检查本地工具链完整性并挂载离线 Git hooks（不执行 sudo）\n"
+	@printf "  $(CYAN)make preflight$(RESET)              开工前一键基线体检：工具链 + arch-check + build + test\n\n"
 	@printf "$(BOLD)$(GREEN)[构建与测试]$(RESET)\n"
 	@printf "  $(CYAN)make build$(RESET)                  Debug 模式构建并更新 compile_commands.json 软链\n"
 	@printf "  $(CYAN)make release$(RESET)                Release 模式优化构建（含 IPO 与 benchmarks）\n"
@@ -62,13 +63,14 @@ help: ## 展示彩色分类命令帮助菜单
 	@printf "$(BOLD)$(GREEN)[质量门禁与动态检测]$(RESET)\n"
 	@printf "  $(CYAN)make format$(RESET)                 使用 clang-format 格式化全库源码\n"
 	@printf "  $(CYAN)make check-format$(RESET)           只检不改：校验全库代码格式是否合规\n"
+	@printf "  $(CYAN)make arch-check$(RESET)             运行仓库架构与红线守卫（离线/分层/CMake 3.16/路由）\n"
 	@printf "  $(CYAN)make tidy$(RESET)                   对暂存区/工作区变更文件运行 clang-tidy 增量分析\n"
 	@printf "  $(CYAN)make tidy-all$(RESET)               全量运行 clang-tidy 静态分析\n"
 	@printf "  $(CYAN)make doxygen$(RESET)                严格校验 include/ 公共头文件 Doxygen 注释\n"
 	@printf "  $(CYAN)make docs$(RESET)                   生成本地离线 HTML API 文档\n"
 	@printf "  $(CYAN)make asan$(RESET)                   ASan + UBSan 构建并运行全量单测\n"
 	@printf "  $(CYAN)make tsan$(RESET)                   TSan 构建并运行全量单测（并发数据竞争排查）\n"
-	@printf "  $(CYAN)make check$(RESET)                  一键提交前全检：check-format -> build -> test -> doxygen -> tidy\n\n"
+	@printf "  $(CYAN)make check$(RESET)                  一键提交前全检：check-format -> arch-check -> build -> test -> doxygen -> tidy\n\n"
 	@printf "$(BOLD)$(GREEN)[团队 AI 提效（可选）]$(RESET)\n"
 	@printf "  $(CYAN)make commit | review | push | summary$(RESET)   调用 .claude/commands/*.sh\n"
 
@@ -140,6 +142,23 @@ install: ## 检查本地工具链完整性并安装本地 Git hooks（不执行 
 		printf "$(YELLOW)[INFO]$(RESET) 未检测到 pre-commit，跳过 hook 挂载。\n"; \
 	fi
 
+preflight: ## 开工前一键基线体检：工具链 + 架构守卫 + Debug 构建 + 全量单测
+	@printf "$(BOLD)>>> [preflight] 校验核心工具链与仓库基线...$(RESET)\n"
+	@for tool in cmake make python3; do \
+		command -v $$tool >/dev/null 2>&1 || { printf "$(RED)[ERROR]$(RESET) 缺失必需工具: $$tool（请在 Linux/ROS 2 开发环境或 DevContainer 中执行）\n"; exit 1; }; \
+	done
+	@if ! command -v g++ >/dev/null 2>&1 && ! command -v clang++ >/dev/null 2>&1; then \
+		printf "$(RED)[ERROR]$(RESET) 未检测到 g++ 或 clang++ 编译器。\n"; exit 1; \
+	fi
+	@printf "  cmake:   %s\n" "$$(cmake --version | head -n 1)"
+	@printf "  cxx_std: C++%s\n" "$(CXX_STD)"
+	@if [ -d .git ]; then \
+		printf "  git:     %s (%s)\n" "$$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo detached)" "$$(git rev-parse --short HEAD 2>/dev/null || echo no-commit)"; \
+	fi
+	$(MAKE) arch-check
+	$(MAKE) test
+	@printf "$(GREEN)$(BOLD)[PASS] 基线健康，可以开始本次开发任务。$(RESET)\n"
+
 # ==============================================================================
 # 2. 构建与测试
 # ==============================================================================
@@ -194,6 +213,10 @@ check-format: ## 只检不改：检查全库代码风格
 	@if [ -n "$(CPP_FILES)" ]; then clang-format --dry-run --Werror $(CPP_FILES); fi
 	@printf "$(GREEN)[OK]$(RESET) 代码风格校验通过。\n"
 
+arch-check: ## 运行仓库架构与红线守卫（离线/分层/CMake 3.16/路由）
+	@command -v python3 >/dev/null 2>&1 || { printf "$(RED)[ERROR]$(RESET) arch-check 需要 python3。\n"; exit 1; }
+	@python3 .harness/arch-check.py
+
 tidy: ## 对变更文件运行增量 clang-tidy 分析
 	@if ! command -v clang-tidy >/dev/null 2>&1; then \
 		printf "$(YELLOW)[SKIP]$(RESET) 未检测到 clang-tidy，跳过静态分析。\n"; \
@@ -205,16 +228,16 @@ tidy: ## 对变更文件运行增量 clang-tidy 分析
 		fi; \
 		if [ -z "$$changed" ]; then \
 			printf "$(CYAN)[INFO]$(RESET) 未检测到变更的 .cpp 文件，改用全量核心源码扫描...\n"; \
-			clang-tidy -p $(DEBUG_DIR) --header-filter='^(include|src)/' $(SRC_CPP_FILES); \
+			clang-tidy -p $(DEBUG_DIR) --header-filter='^(include|src)/' --extra-arg=-Wno-unknown-warning-option $(SRC_CPP_FILES); \
 		else \
-			clang-tidy -p $(DEBUG_DIR) --header-filter='^(include|src)/' $$changed; \
+			clang-tidy -p $(DEBUG_DIR) --header-filter='^(include|src)/' --extra-arg=-Wno-unknown-warning-option $$changed; \
 		fi; \
 	fi
 
 tidy-all: ## 对全库源码运行 clang-tidy 静态分析
 	@command -v clang-tidy >/dev/null 2>&1 || { printf "$(RED)[ERROR]$(RESET) 未找到 clang-tidy\n"; exit 1; }
 	@if [ ! -f "$(DEBUG_DIR)/compile_commands.json" ]; then $(MAKE) build; fi
-	clang-tidy -p $(DEBUG_DIR) --header-filter='^(include|src)/' $(SRC_CPP_FILES)
+	clang-tidy -p $(DEBUG_DIR) --header-filter='^(include|src)/' --extra-arg=-Wno-unknown-warning-option $(SRC_CPP_FILES)
 
 doxygen: ## 严格校验 include/ 公共头文件注释
 	@if ! command -v doxygen >/dev/null 2>&1; then \
@@ -250,7 +273,7 @@ tsan: ## TSan 构建并运行全量单测
 	cmake --build $(TSAN_DIR) -j $(JOBS)
 	cd $(TSAN_DIR) && ctest --output-on-failure
 
-check: check-format build test doxygen tidy ## 一键提交前自检
+check: check-format arch-check build test doxygen tidy ## 一键提交前自检
 	@printf "$(GREEN)$(BOLD)[PASS] 本地提交前全量自检通过！$(RESET)\n"
 
 # ==============================================================================

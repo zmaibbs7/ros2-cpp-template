@@ -103,7 +103,8 @@ bool check_engine_thread_safety() {
     worker.join();
   }
 
-  return engine.state().step_count == static_cast<std::uint64_t>(kThreads * kStepsPerThread);
+  return engine.state().step_count ==
+         static_cast<std::uint64_t>(kThreads) * static_cast<std::uint64_t>(kStepsPerThread);
 }
 
 }  // namespace

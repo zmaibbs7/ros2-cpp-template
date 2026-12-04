@@ -44,6 +44,12 @@
 
 ```text
 cpp-template/
+├── AGENTS.md                     # 所有 AI 编程工具唯一规范总入口（短目录页 + 红线 + 路由 + DoD）
+├── CLAUDE.md                     # Claude Code 薄适配器（仅 1 行 @AGENTS.md，零正文重复）
+├── .harness/                     # 仓库级 AI Harness 治理底座（架构守卫 / 清洁门禁 / 独立评审量表）
+│   ├── arch-check.py             # 零依赖离线架构守卫（离线红线 / 分层 / CMake 3.16 / 路由检查）
+│   ├── clean-state-checklist.md  # 单/多 Agent 提交前收尾清洁门禁
+│   └── evaluator-rubric.md       # 独立只读 Checker 语义评审量表（5 维量化打分）
 ├── .clang-format                 # C++17/20 统一代码风格规则
 ├── .clang-tidy                   # 静态分析规则（聚焦内存、并发、零拷贝性能与现代 C++）
 ├── .gitlint                      # Git Commit Message 规范配置
@@ -68,9 +74,11 @@ cpp-template/
 ├── src/                          # 核心库内部实现与私有头文件（对外完全不可见）
 │   ├── CMakeLists.txt            # 编译核心库并导出标准别名目标 my_project::my_project
 │   ├── core/
+│   │   ├── AGENTS.md             # core 模块就近约束与易错点沉淀
 │   │   ├── version.cpp.in        # 构建期注入语义化版本与 Git Commit Hash 的实现模板
 │   │   └── engine.cpp
 │   └── client/
+│       ├── AGENTS.md             # client/SDK 模块就近约束（PImpl 与线程安全契约）
 │       ├── client_impl.hpp       # 私有实现头文件，随 .cpp 存放，不暴露给下游调用方
 │       └── client.cpp
 ├── apps/                         # 独立可执行程序薄封装层（仅做参数解析、生命周期与进程启动）
@@ -85,8 +93,9 @@ cpp-template/
 ├── examples/                     # 外部调用视角最小示例（验证 SDK/Client 接口易用性）
 │   ├── CMakeLists.txt
 │   └── basic_client.cpp
-├── docs/                         # 本地 API 文档生成与公共头文件注释门禁配置
+├── docs/                         # 本地 API 文档生成、公共头文件注释门禁与架构决策日志
 │   ├── CMakeLists.txt            # 注册 docs 与 check-docs 原生构建目标
+│   ├── DECISIONS.md              # 架构决策日志（记录核心设计 WHY 与否决方案）
 │   └── Doxyfile.in               # Doxygen 配置模板（仅针对 include/ 开启 WARN_AS_ERROR）
 └── .claude/                      # [可选] 团队现有 AI 辅助研发命令（commit / review / push / summary）
     └── commands/
@@ -165,16 +174,18 @@ cpp-template/
 | **引导与项目派生** | `make help` | 展示彩色分类命令说明菜单 |
 |  | `make init NAME=<pkg>` | **一键派生新工程**：校验名称合法性后，自动重命名 `include/<pkg>`、`cmake/<pkg>Config.cmake.in`，并全局更新命名空间、CMake 目标、`package.xml` 与宏前缀 |
 |  | `make install` | 检测本机/ROS 2/Conda 工具链完整性（缺失时给出安装提示，不执行侵入式 `sudo`），并挂载本地 `pre-commit` 与 `commit-msg` Git 钩子 |
+|  | `make preflight` | **开工基线体检**：校验工具链、运行 `arch-check`、编译 Debug 并跑通全量单测，确认基线健康再开工 |
 | **构建与测试** | `make build` | 执行 `debug` 模式构建，自动写入 `build/COLCON_IGNORE` 并更新根目录 `compile_commands.json` 软链 |
 |  | `make release` | 执行 `release` 模式优化构建（默认开启 `benchmarks/`） |
 |  | `make test` | 运行 `build/debug` 下的全量 `ctest --output-on-failure` 单元测试 |
 |  | `make bench` | 构建 `release` 并执行 `benchmarks/` 性能基准测试 |
 |  | `make clean` | 清理本地 `build/` 构建目录与软链接 |
 | **质量门禁与动态检测** | `make format` | 全库执行 `clang-format` 自动格式化（另提供 `make check-format` 只检不改） |
+|  | `make arch-check` | 运行 `.harness/arch-check.py` 机械架构守卫（离线红线、Core-Wrapper 解耦、分层依赖、CMake 3.16 与路由检查） |
 |  | `make tidy` | 对当前变更文件运行 `clang-tidy` 增量分析（另提供 `make tidy-all` 全量扫描） |
 |  | `make doxygen` | 执行 `check-docs` 严格校验 `include/` 注释（另提供 `make docs` 生成本地离线 HTML 文档） |
 |  | `make asan` / `make tsan` | 一键构建对应 Sanitizer 模式并执行全量单元测试，排查内存泄漏、越界与并发数据竞争 |
-| **一键提交前全检** | `make check` | 串联执行：`check-format` → `build` → `test` → `doxygen` → `tidy`（与本地提交规范完全对齐） |
+| **一键提交前全检** | `make check` | 串联执行：`check-format` → `arch-check` → `build` → `test` → `doxygen` → `tidy`（与本地提交规范完全对齐） |
 | **团队 AI 提效（可选）** | `make commit` / `review` / `push` / `summary` | 兼容调用 `.claude/commands/*.sh`（未放置 `.claude/` 目录时给出友好提示，不影响核心研发流） |
 
 ---

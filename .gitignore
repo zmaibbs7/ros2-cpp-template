@@ -20,3 +20,8 @@ cmake-build-*/
 *.swo
 *~
 .DS_Store
+
+# AI Harness task scratchpad & runtime dumps
+.harness/workpad.md
+core.*
+*.core

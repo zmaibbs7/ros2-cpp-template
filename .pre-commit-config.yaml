@@ -5,6 +5,13 @@ default_stages: [pre-commit]
 repos:
   - repo: local
     hooks:
+      - id: arch-check
+        name: arch-check (offline / layering / CMake 3.16 / AGENTS routes)
+        entry: python3 .harness/arch-check.py
+        language: system
+        pass_filenames: false
+        always_run: true
+
       - id: clang-format
         name: clang-format (C++ style check)
         entry: bash -c 'command -v clang-format >/dev/null 2>&1 || { echo "[ERROR] clang-format not found"; exit 1; }; clang-format -i "$@"' --
@@ -32,13 +39,13 @@ repos:
               esac
             done
             if [ ${#cpp_files[@]} -gt 0 ]; then
-              clang-tidy -p build/debug --header-filter="^(include|src)/" "${cpp_files[@]}"
+              clang-tidy -p build/debug --header-filter="^(include|src)/" --extra-arg=-Wno-unknown-warning-option "${cpp_files[@]}"
             fi
             if [ ${#hpp_files[@]} -gt 0 ]; then
               # 针对纯头文件改动，扫描 src/ 下对应翻译单元以获得完整编译上下文
               mapfile -t all_srcs < <(find src -name "*.cpp" | sort)
               if [ ${#all_srcs[@]} -gt 0 ]; then
-                clang-tidy -p build/debug --header-filter="^(include|src)/" "${all_srcs[@]}"
+                clang-tidy -p build/debug --header-filter="^(include|src)/" --extra-arg=-Wno-unknown-warning-option "${all_srcs[@]}"
               fi
             fi
           ' --
