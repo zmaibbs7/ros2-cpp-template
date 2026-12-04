@@ -12,6 +12,13 @@ repos:
         pass_filenames: false
         always_run: true
 
+      - id: ai-review-stamp
+        name: ai-review-stamp (verify local isolated AI review stamp)
+        entry: python3 .harness/review-stamp.py --verify
+        language: system
+        pass_filenames: false
+        always_run: true
+
       - id: clang-format
         name: clang-format (C++ style check)
         entry: bash -c 'command -v clang-format >/dev/null 2>&1 || { echo "[ERROR] clang-format not found"; exit 1; }; clang-format -i "$@"' --

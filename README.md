@@ -46,8 +46,13 @@
 cpp-template/
 ├── AGENTS.md                     # 所有 AI 编程工具唯一规范总入口（短目录页 + 红线 + 路由 + DoD）
 ├── CLAUDE.md                     # Claude Code 薄适配器（仅 1 行 @AGENTS.md，零正文重复）
-├── .harness/                     # 仓库级 AI Harness 治理底座（架构守卫 / IWYU 驱动 / 清洁门禁 / 独立评审量表）
-│   ├── arch-check.py             # 零依赖离线架构守卫（离线红线 / 分层 / CMake 3.16 / 路由检查）
+├── .agents/                      # 跨工具开放标准 Skill 唯一正文（Codex / AGY 原生识别）
+│   └── skills/
+│       └── review-commit/
+│           └── SKILL.md          # 本地门禁 + 独立只读 AI 评审 + 验章规范提交闭环
+├── .harness/                     # 仓库级 AI Harness 治理底座（架构守卫 / 验章 / IWYU 驱动 / 清洁门禁 / 独立评审量表）
+│   ├── arch-check.py             # 零依赖离线架构守卫（离线红线 / 分层 / CMake 3.16 / 路由与 Skill 软链检查）
+│   ├── review-stamp.py           # 10ms 纯离线暂存区指纹验章脚本（防跳过本地 AI Review 裸提交）
 │   ├── run-iwyu.py               # 离线 IWYU 增量/全量调度脚本（复用 compile_commands.json 与 .iwyu.imp）
 │   ├── clean-state-checklist.md  # 单/多 Agent 提交前收尾清洁门禁
 │   └── evaluator-rubric.md       # 独立只读 Checker 语义评审量表（5 维量化打分）
@@ -100,8 +105,9 @@ cpp-template/
 │   ├── CMakeLists.txt            # 注册 docs 与 check-docs 原生构建目标
 │   ├── DECISIONS.md              # 架构决策日志（记录核心设计 WHY 与否决方案）
 │   └── Doxyfile.in               # Doxygen 配置模板（仅针对 include/ 开启 WARN_AS_ERROR）
-└── .claude/                      # [可选] 团队现有 AI 辅助研发命令（commit / review / push / summary）
-    └── commands/
+└── .claude/                      # Claude Code 适配目录
+    ├── skills -> ../.agents/skills # 相对路径软链，零重复复用 .agents/skills/
+    └── commands/                 # [可选] 团队现有 AI 辅助研发命令（commit / review / push / summary）
 ```
 
 ### 2.2 为什么这样设计（关键工程决策解析）

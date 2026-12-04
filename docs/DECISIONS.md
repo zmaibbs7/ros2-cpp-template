@@ -46,3 +46,14 @@
   3. 通过 `cmake/Iwyu.cmake` 提供默认关闭的 `MY_PROJECT_ENABLE_IWYU` 开关，按需以目标级 `CXX_INCLUDE_WHAT_YOU_USE` 属性仅挂载到本工程自有目标。
 - **否决方案**：设置全局 `CMAKE_CXX_INCLUDE_WHAT_YOU_USE`（会污染本地源码回退编译的三方子目录及下游 `add_subdirectory` 工程）；在默认构建或 `colcon build` 中默认开启 IWYU（严重拉长日常编译耗时）。
 - **机械守卫**：`make check`（含 `make iwyu`）与 `.pre-commit-config.yaml` 的本地 `iwyu` 钩子负责增量门禁，`make iwyu-all` 提供全量严格扫描；`.harness/arch-check.py` 同步校验顶层文件与头文件分层红线。
+
+## ADR-006：跨工具 Skill 单一事实源与本地离线 AI 评审验章门禁
+
+- **状态**：Accepted
+- **背景**：团队同时使用 Codex、Claude Code 与 AGY，需要每次本地提交前先过确定性门禁再执行独立只读 AI 评审，且不破坏本仓库 100% 离线确定性提交红线。
+- **决策**：
+  1. 以 `.agents/skills/review-commit/SKILL.md` 作为开放标准唯一正文（Codex / AGY 原生发现），通过相对路径软链 `.claude/skills -> ../.agents/skills` 零重复兼容 Claude Code；
+  2. 独立只读评审通过（`Accept`）后，由 `.harness/review-stamp.py --write` 记录当前 `HEAD` 与 `git diff --cached` 的 SHA-256 指纹至本地 `<git-dir>/.ai-review-stamp`；
+  3. `.pre-commit-config.yaml` 仅运行 10ms 纯离线 `--verify` 验章，代码或 `HEAD` 变更即自动失效（人类应急提交可通过 `SKIP=ai-review-stamp` 放行而不跳过其他机械检查，AI Agent 严禁使用）。
+- **否决方案**：在 Git `pre-commit` 钩子中直接调用特定厂商 CLI/LLM API（绑定单一工具、破坏离线红线、造成 AI 套娃与提交阻塞）；在 `.agents/` 与 `.claude/` 维护多份重复 Skill 正文。
+- **机械守卫**：`.harness/arch-check.py` 守卫 `.claude/skills` 相对软链与 `AGENTS.md` 路由；`.pre-commit-config.yaml` 挂载 `ai-review-stamp` 验章钩子。

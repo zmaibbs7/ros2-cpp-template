@@ -8,6 +8,7 @@ AI coding agents can self-repair deterministically.
 
 from __future__ import annotations
 
+import os
 import pathlib
 import re
 import sys
@@ -39,6 +40,8 @@ KNOWN_PREFIXES = (
     "include/",
     "docs/",
     ".harness/",
+    ".agents/",
+    ".claude/",
     "cmake/",
     "apps/",
     "tests/",
@@ -290,6 +293,28 @@ def check_agents_doc_routes(violations: List[Violation]) -> None:
                     )
 
 
+def check_skill_symlink(violations: List[Violation]) -> None:
+    """Rule 6: Keep .claude/skills as a relative symlink to .agents/skills for Codex/AGY/Claude Code parity."""
+    agents_skills = ROOT / ".agents" / "skills"
+    claude_skills = ROOT / ".claude" / "skills"
+    if not agents_skills.exists():
+        return
+    expected_link = "../.agents/skills"
+    is_valid_rel_link = (
+        claude_skills.is_symlink()
+        and os.readlink(claude_skills) == expected_link
+        and claude_skills.resolve() == agents_skills.resolve()
+    )
+    if not is_valid_rel_link:
+        violations.append(
+            (
+                f"`.claude/skills` 缺失或未作为相对软链指向 `{expected_link}`",
+                "本仓库以 `.agents/skills/` 为唯一 Skill 正文（Codex / AGY 原生识别），通过相对路径软链零重复兼容 Claude Code 并避免跨机器绝对路径死链。",
+                f"在仓库根目录执行 `mkdir -p .claude && ln -sfn {expected_link} .claude/skills`。",
+            )
+        )
+
+
 def main() -> int:
     violations: List[Violation] = []
     check_offline_policy(violations)
@@ -297,6 +322,7 @@ def main() -> int:
     check_layering_and_headers(violations)
     check_cmake_baseline(violations)
     check_agents_doc_routes(violations)
+    check_skill_symlink(violations)
 
     if violations:
         print(f"[FAIL] arch-check 发现 {len(violations)} 项架构红线违规：\n")
@@ -306,7 +332,7 @@ def main() -> int:
             print(f"     [FIX]   {fix}\n")
         return 1
 
-    print("[OK] arch-check 通过（离线红线 / Core-Wrapper 解耦 / 分层边界 / CMake 3.16 / AGENTS 路由）。")
+    print("[OK] arch-check 通过（离线红线 / Core-Wrapper 解耦 / 分层边界 / CMake 3.16 / AGENTS 路由 / Skill 软链）。")
     return 0
 
 
