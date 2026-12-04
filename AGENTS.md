@@ -28,6 +28,7 @@
 | 修改客户端 SDK / PImpl 接口 | `src/client/AGENTS.md` |
 | 修改架构、CMake 依赖、版本机制或评估历史取舍 | `docs/DECISIONS.md` |
 | 提交前全检、独立 AI 评审与本地规范提交 | `.agents/skills/review-commit/SKILL.md` |
+| 撰写或校对 Git Commit Message 格式 | `.agents/skills/git-commit-style/SKILL.md` |
 | 任务结束、提交前收尾核对 | `.harness/clean-state-checklist.md` |
 | 独立 Review Sub-agent 执行语义评审 | `.harness/evaluator-rubric.md` |
 | 查看完整模板设计说明与 `make` 命令全集 | `README.md` |
@@ -45,4 +46,4 @@
 2. 逐项通过 `.harness/clean-state-checklist.md` 清洁门禁；
 3. 由独立只读 Review Sub-agent 按 `.harness/evaluator-rubric.md` 审查拿到 `Accept`，并通过 `.harness/review-stamp.py` 验章；
 4. 若本次踩出模块级新坑或修改了模块契约，在同一 Commit 内同步更新对应 `src/<module>/AGENTS.md` 或 `docs/DECISIONS.md`；
-5. 提交信息须符合 `.gitlint`（Conventional Commits）规范。
+5. 提交信息须符合 `.agents/skills/git-commit-style/SKILL.md` 与 `.gitlint` 规范。

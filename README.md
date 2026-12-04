@@ -48,6 +48,8 @@ cpp-template/
 ├── CLAUDE.md                     # Claude Code 薄适配器（仅 1 行 @AGENTS.md，零正文重复）
 ├── .agents/                      # 跨工具开放标准 Skill 唯一正文（Codex / AGY 原生识别）
 │   └── skills/
+│       ├── git-commit-style/
+│       │   └── SKILL.md          # Git 提交信息规范（Conventional Commits + Chris Beams + C++/ROS 2）
 │       └── review-commit/
 │           └── SKILL.md          # 本地门禁 + 独立只读 AI 评审 + 验章规范提交闭环
 ├── .harness/                     # 仓库级 AI Harness 治理底座（架构守卫 / 验章 / IWYU 驱动 / 清洁门禁 / 独立评审量表）

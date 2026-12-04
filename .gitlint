@@ -1,4 +1,5 @@
 [general]
+contrib=contrib-title-conventional-commits
 ignore=body-is-missing
 ignore-merge-commits=true
 ignore-revert-commits=true
@@ -10,3 +11,6 @@ line-length=72
 
 [body-max-line-length]
 line-length=100
+
+[contrib-title-conventional-commits]
+types=feat,fix,perf,refactor,docs,test,build,ci,style,chore,revert

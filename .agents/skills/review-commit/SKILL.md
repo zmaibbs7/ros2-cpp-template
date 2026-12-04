@@ -41,7 +41,7 @@ description: >-
 
 ### Step 4：清洁门禁与规范提交
 1. 逐项核对 `.harness/clean-state-checklist.md`；若此时发生任何文件修改，必须回到 Step 1 重跑（暂存区变更会使旧指纹章自动失效）。
-2. 按 `.gitlint`（Conventional Commits）撰写 Commit Message，正文说清 **WHY**。
+2. 按 `.agents/skills/git-commit-style/SKILL.md` 与 `.gitlint` 撰写 Commit Message（确保 `type`/`scope` 准确、正文写清 **WHY**、破坏公共 API/ABI 时标注 `!` 与 `BREAKING CHANGE:`）。
 3. 执行 `git commit -m "..."`：
    - **严禁使用 `--no-verify` 或 `SKIP=...`**；
    - `.pre-commit-config.yaml` 会自动二次复核架构守卫、`ai-review-stamp` 指纹章及静态检查；若被拦截，如实汇报并修复。
