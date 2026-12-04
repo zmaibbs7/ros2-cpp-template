@@ -13,6 +13,7 @@ target_link_libraries(test_core
         my_project::my_project
 )
 my_project_set_warnings(test_core)
+my_project_enable_iwyu(test_core)
 
 if(MY_PROJECT_HAS_GTEST)
     target_compile_definitions(test_core PRIVATE MY_PROJECT_USE_GTEST=1)

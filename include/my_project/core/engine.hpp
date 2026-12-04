@@ -6,7 +6,6 @@
 #ifndef MY_PROJECT_CORE_ENGINE_HPP
 #define MY_PROJECT_CORE_ENGINE_HPP
 
-#include <cstddef>
 #include <cstdint>
 #include <mutex>
 

@@ -5,7 +5,7 @@
 ## 1. 系统定位与技术基线
 
 - **定位**：机器人 ROS 2 中台纯 C++ 核心库、算法/仿真引擎与客户端 SDK（Core-Wrapper 解耦架构，核心库零 `rclcpp` 依赖，通过纯 CMake `package.xml` 兼容 `colcon build`）。
-- **技术基线**：C++17 / C++20（默认 `CXX_STD=17`）、`CMake >= 3.16`、Linux（GCC / Clang）、CTest（本地 GTest 优先 + 零依赖兜底）、`clang-format` / `clang-tidy` / `Doxygen` / `gitlint`。
+- **技术基线**：C++17 / C++20（默认 `CXX_STD=17`）、`CMake >= 3.16`、Linux（GCC / Clang）、CTest（本地 GTest 优先 + 零依赖兜底）、`clang-format` / `clang-tidy` / `include-what-you-use` (IWYU) / `Doxygen` / `gitlint`。
 - **执行环境**：所有 `make` 命令须在 Linux / ROS 2 开发机或项目对应的 DevContainer 内执行；仓库内以根目录 `Makefile` 作为唯一命令行入口。
 
 ## 2. 分层架构与全仓硬红线（严禁违反）
@@ -36,7 +36,7 @@
 1. **开工体检（必做）**：动手改代码前先执行 `make preflight`（校验工具链 + 架构守卫 + Debug 构建 + 基线单测）。若基线已红，**先修基线再做新功能**。
 2. **复杂任务临时黑板（按需）**：若单日任务涉及多 Sub-agent 协作或上下文超过 60% 需重置会话，将已验证事实、已完成步骤与阻塞点写入 `.harness/workpad.md`（已入 `.gitignore`，不提交入库）。
 3. **提交前全检（必过）**：
-   - 常规全检：`make check`（依次执行 `check-format` → `arch-check` → `build` → `test` → `doxygen` → `tidy`）
+   - 常规全检：`make check`（依次执行 `check-format` → `arch-check` → `build` → `test` → `doxygen` → `tidy` → `iwyu`）
    - 涉及内存/指针/生命周期改动：额外执行 `make asan`
    - 涉及多线程/锁/原子变量改动：额外执行 `make tsan`
    - 涉及核心热路径性能改动：额外执行 `make bench`

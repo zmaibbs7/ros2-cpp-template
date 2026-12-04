@@ -35,3 +35,14 @@
 - **决策**：`include/my_project/version.hpp` 保持纯静态声明；动态版本号与 Git Hash 注入到私有实现 `src/core/version.cpp.in`，每次提交仅重编单个 `.cpp` 并重链。
 - **否决方案**：将 `@MY_PROJECT_GIT_COMMIT_HASH@` 直接生成到 `include/my_project/version.hpp`。
 - **机械守卫**：`.harness/arch-check.py` 禁止 `include/my_project/version.hpp` 中出现 `@...@` 模板占位符。
+
+## ADR-005：引入 IWYU（Include What You Use）双轨头文件依赖门禁
+
+- **状态**：Accepted
+- **背景**：C++ 仓库在长期演进中容易积累冗余 `#include` 与隐式传递依赖，既拖慢大型 ROS 2 工作空间的增量编译，又会在编译器/标准库升级或重构内部头文件时触发脆弱的编译破坏；但若在常规构建中无差别默认执行 IWYU，又会显著拖慢日常开发与 `colcon build`。
+- **决策**：采用**离线脚本门禁 + 可选目标级 CMake 挂载**的双轨方案：
+  1. 根目录维护 `.iwyu.imp` 映射文件，统一收敛标准库、三方库与本工程公私头文件映射规则，全程 100% 本地离线；
+  2. 通过 `.harness/run-iwyu.py` 复用 `compile_commands.json` 调度 `include-what-you-use`，接入 `make iwyu` / `make iwyu-all`、`make check` 与 `.pre-commit-config.yaml`，实现变更文件的增量检查与提交前强拦截；
+  3. 通过 `cmake/Iwyu.cmake` 提供默认关闭的 `MY_PROJECT_ENABLE_IWYU` 开关，按需以目标级 `CXX_INCLUDE_WHAT_YOU_USE` 属性仅挂载到本工程自有目标。
+- **否决方案**：设置全局 `CMAKE_CXX_INCLUDE_WHAT_YOU_USE`（会污染本地源码回退编译的三方子目录及下游 `add_subdirectory` 工程）；在默认构建或 `colcon build` 中默认开启 IWYU（严重拉长日常编译耗时）。
+- **机械守卫**：`make check`（含 `make iwyu`）与 `.pre-commit-config.yaml` 的本地 `iwyu` 钩子负责增量门禁，`make iwyu-all` 提供全量严格扫描；`.harness/arch-check.py` 同步校验顶层文件与头文件分层红线。

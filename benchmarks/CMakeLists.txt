@@ -12,6 +12,7 @@ target_link_libraries(bench_engine
         my_project::my_project
 )
 my_project_set_warnings(bench_engine)
+my_project_enable_iwyu(bench_engine)
 
 if(MY_PROJECT_HAS_GBENCH AND TARGET benchmark::benchmark_main)
     target_compile_definitions(bench_engine PRIVATE MY_PROJECT_USE_GBENCH=1)

@@ -50,6 +50,7 @@ option(MY_PROJECT_ENABLE_BENCHMARKS "Build performance benchmarks" OFF)
 option(MY_PROJECT_BUILD_DOCS "Register Doxygen documentation and comment-check targets" ${MY_PROJECT_IS_TOP_LEVEL})
 option(MY_PROJECT_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ${MY_PROJECT_IS_TOP_LEVEL})
 option(MY_PROJECT_ENABLE_IPO "Enable Interprocedural Optimization (LTO) when supported" OFF)
+option(MY_PROJECT_ENABLE_IWYU "Run include-what-you-use during compilation" OFF)
 
 # ------------------------------------------------------------------------------
 # 标准模块与原生辅助脚本
@@ -61,6 +62,7 @@ include(CheckIPOSupported)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(CompilerWarnings)
 include(Sanitizers)
+include(Iwyu)
 include(Dependencies)
 
 if(MY_PROJECT_ENABLE_IPO)

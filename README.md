@@ -33,7 +33,7 @@
    * **防误操作与防重编风暴**：内置源码内构建拦截锁防止误敲 `cmake .` 覆盖 `Makefile`；将动态变化的 Git Commit Hash 隔离生成至内部 `version.cpp` 而非公共头文件，避免每次 `git commit` 引发全工程及下游包的重编雪崩。
 
 5. **提交前标准化强门禁与高性能 C++ 质量防线**
-   * 在 **`git commit` 提交前阶段强制拦截**代码风格（`clang-format`）、增量静态分析（`clang-tidy`）、公共 API 注释完整性（Doxygen）与提交规范（`gitlint`），确保入库代码 100% 经过本地标准化检查。
+   * 在 **`git commit` 提交前阶段强制拦截**代码风格（`clang-format`）、增量静态分析（`clang-tidy`）、头文件依赖规范（`include-what-you-use`）、公共 API 注释完整性（Doxygen）与提交规范（`gitlint`），确保入库代码 100% 经过本地标准化检查。
    * 将严格编译警告、内存越界/泄漏与未定义行为检测（`ASan/UBSan`）、多线程数据竞争检测（`TSan`）深度整合进 `Makefile` 日常指令，将底层隐患消灭在研发本机。
 
 ---
@@ -46,12 +46,14 @@
 cpp-template/
 ├── AGENTS.md                     # 所有 AI 编程工具唯一规范总入口（短目录页 + 红线 + 路由 + DoD）
 ├── CLAUDE.md                     # Claude Code 薄适配器（仅 1 行 @AGENTS.md，零正文重复）
-├── .harness/                     # 仓库级 AI Harness 治理底座（架构守卫 / 清洁门禁 / 独立评审量表）
+├── .harness/                     # 仓库级 AI Harness 治理底座（架构守卫 / IWYU 驱动 / 清洁门禁 / 独立评审量表）
 │   ├── arch-check.py             # 零依赖离线架构守卫（离线红线 / 分层 / CMake 3.16 / 路由检查）
+│   ├── run-iwyu.py               # 离线 IWYU 增量/全量调度脚本（复用 compile_commands.json 与 .iwyu.imp）
 │   ├── clean-state-checklist.md  # 单/多 Agent 提交前收尾清洁门禁
 │   └── evaluator-rubric.md       # 独立只读 Checker 语义评审量表（5 维量化打分）
 ├── .clang-format                 # C++17/20 统一代码风格规则
 ├── .clang-tidy                   # 静态分析规则（聚焦内存、并发、零拷贝性能与现代 C++）
+├── .iwyu.imp                     # IWYU 头文件映射规则（规范公私头文件与标准库/三方库映射）
 ├── .gitlint                      # Git Commit Message 规范配置
 ├── .gitignore                    # 忽略 build/、install/、log/、compile_commands.json 及 IDE 缓存
 ├── .pre-commit-config.yaml       # 纯本地离线 Git 提交前强拦截钩子（repo: local）
@@ -59,10 +61,11 @@ cpp-template/
 ├── Makefile                      # 开发者唯一命令行入口（兼容 CMake 3.16+，覆盖初始化、构建、测试与门禁）
 ├── CMakeLists.txt                # 顶层构建脚本（防源码内构建锁、顶层工程守卫、C++17/20 切换）
 ├── CMakePresets.json             # 面向现代 IDE（VS Code / CLion）与高版本 CMake 的 5 套标准预设
-├── cmake/                        # 高内聚原生 CMake 模块（仅保留不可替代的 4 个核心文件）
+├── cmake/                        # 高内聚原生 CMake 模块（仅保留不可替代的 5 个核心文件）
 │   ├── CompilerWarnings.cmake    # 跨编译器严格警告集（GCC / Clang）
 │   ├── Sanitizers.cmake          # 内存与线程动态检测（支持 -DUSE_SANITIZER 完整参数与互斥校验）
 │   ├── Dependencies.cmake        # 本地依赖探测辅助模块（优先查找本地动/静态库，未命中回退本地源码目录）
+│   ├── Iwyu.cmake                # 可选目标级 IWYU 封装（MY_PROJECT_ENABLE_IWYU，默认关闭不拖慢常规构建）
 │   └── my_projectConfig.cmake.in # 原生 find_package 导出包配置模板
 ├── include/                      # 对外暴露的公共头文件（Doxygen 强校验唯一作用范围）
 │   └── my_project/               # 二级项目命名空间目录，彻底防止下游 #include 命名冲突
@@ -159,6 +162,7 @@ cpp-template/
 * **增量静态分析强拦截（`clang-tidy`）**：在 `commit` 前对暂存区变更代码执行严格静态检查，并内建两项防呆保障解决痛点：
   1. **编译数据库自动就绪**：若检测到根目录尚未生成 `compile_commands.json`（如刚克隆仓库修改后首次提交），门禁自动触发一次轻量 CMake Configure 生成编译数据库，避免因缺少文件报错中断。
   2. **头文件变更精准覆盖与边界隔离**：限定 `-header-filter=^(include|src)/` 屏蔽系统与三方库头文件噪声；当暂存区包含 `.cpp` 时直接增量扫描，当仅修改公共/私有 `.hpp` 头文件时自动关联对应编译参数执行检查，确保头文件改动同样受控。
+* **头文件依赖增量强拦截（`include-what-you-use` / IWYU）**：结合根目录 `.iwyu.imp` 映射规则与 `.harness/run-iwyu.py`，在 `commit` 前复用 `build/debug/compile_commands.json`（缺失时自动执行轻量 CMake Configure）对暂存区变更的 C++ 源码与关联头文件执行依赖检查，拦截冗余 `#include` 与隐式传递依赖；同时通过 `cmake/Iwyu.cmake` 提供默认关闭的 `MY_PROJECT_ENABLE_IWYU` 目标级开关，按需挂载至自有目标而不拖慢常规开发与 `colcon build`。
 * **公共 API 注释强门禁（Doxygen `check-docs`）**：当暂存区涉及 `include/` 目录下的公共头文件变更时，自动触发毫秒级的 `check-docs` 检查（`GENERATE_HTML=NO`、`WARN_IF_UNDOCUMENTED=YES`、`WARN_NO_PARAMDOC=YES`、`WARN_AS_ERROR=YES`），任何未注释的公开类、函数或参数不一致均直接阻断提交。
 * **提交信息规范检查（`gitlint`）**：挂载于 `commit-msg` 钩子，强制规范团队提交日志格式（如 Conventional Commits）。
 
@@ -183,9 +187,10 @@ cpp-template/
 | **质量门禁与动态检测** | `make format` | 全库执行 `clang-format` 自动格式化（另提供 `make check-format` 只检不改） |
 |  | `make arch-check` | 运行 `.harness/arch-check.py` 机械架构守卫（离线红线、Core-Wrapper 解耦、分层依赖、CMake 3.16 与路由检查） |
 |  | `make tidy` | 对当前变更文件运行 `clang-tidy` 增量分析（另提供 `make tidy-all` 全量扫描） |
+|  | `make iwyu` / `make iwyu-all` | 通过 `.harness/run-iwyu.py` 与 `.iwyu.imp` 对变更文件运行增量 IWYU 头文件依赖检查（`make iwyu-all` 执行全量严格扫描） |
 |  | `make doxygen` | 执行 `check-docs` 严格校验 `include/` 注释（另提供 `make docs` 生成本地离线 HTML 文档） |
 |  | `make asan` / `make tsan` | 一键构建对应 Sanitizer 模式并执行全量单元测试，排查内存泄漏、越界与并发数据竞争 |
-| **一键提交前全检** | `make check` | 串联执行：`check-format` → `arch-check` → `build` → `test` → `doxygen` → `tidy`（与本地提交规范完全对齐） |
+| **一键提交前全检** | `make check` | 串联执行：`check-format` → `arch-check` → `build` → `test` → `doxygen` → `tidy` → `iwyu`（与本地提交规范完全对齐） |
 | **团队 AI 提效（可选）** | `make commit` / `review` / `push` / `summary` | 兼容调用 `.claude/commands/*.sh`（未放置 `.claude/` 目录时给出友好提示，不影响核心研发流） |
 
 ---

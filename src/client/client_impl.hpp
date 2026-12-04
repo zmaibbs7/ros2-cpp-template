@@ -2,6 +2,8 @@
 #define MY_PROJECT_SRC_CLIENT_CLIENT_IMPL_HPP
 
 #include <atomic>
+#include <string>
+#include <utility>
 
 #include "my_project/client/client.hpp"
 #include "my_project/core/engine.hpp"

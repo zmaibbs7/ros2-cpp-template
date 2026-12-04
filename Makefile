@@ -27,7 +27,7 @@ BOLD   := \033[1m
 RESET  := \033[0m
 
 .PHONY: help init install preflight build release relwithdebinfo test bench clean \
-        format check-format arch-check tidy tidy-all doxygen docs asan tsan check \
+        format check-format arch-check tidy tidy-all iwyu iwyu-all doxygen docs asan tsan check \
         commit review push summary
 
 # 内部复用：确保 build/COLCON_IGNORE 存在并刷新根目录 compile_commands.json 软链
@@ -66,11 +66,13 @@ help: ## 展示彩色分类命令帮助菜单
 	@printf "  $(CYAN)make arch-check$(RESET)             运行仓库架构与红线守卫（离线/分层/CMake 3.16/路由）\n"
 	@printf "  $(CYAN)make tidy$(RESET)                   对暂存区/工作区变更文件运行 clang-tidy 增量分析\n"
 	@printf "  $(CYAN)make tidy-all$(RESET)               全量运行 clang-tidy 静态分析\n"
+	@printf "  $(CYAN)make iwyu$(RESET)                   对暂存区/工作区变更文件运行 IWYU 增量头文件依赖检查\n"
+	@printf "  $(CYAN)make iwyu-all$(RESET)               全量运行 IWYU 头文件依赖检查\n"
 	@printf "  $(CYAN)make doxygen$(RESET)                严格校验 include/ 公共头文件 Doxygen 注释\n"
 	@printf "  $(CYAN)make docs$(RESET)                   生成本地离线 HTML API 文档\n"
 	@printf "  $(CYAN)make asan$(RESET)                   ASan + UBSan 构建并运行全量单测\n"
 	@printf "  $(CYAN)make tsan$(RESET)                   TSan 构建并运行全量单测（并发数据竞争排查）\n"
-	@printf "  $(CYAN)make check$(RESET)                  一键提交前全检：check-format -> arch-check -> build -> test -> doxygen -> tidy\n\n"
+	@printf "  $(CYAN)make check$(RESET)                  一键提交前全检：check-format -> arch-check -> build -> test -> doxygen -> tidy -> iwyu\n\n"
 	@printf "$(BOLD)$(GREEN)[团队 AI 提效（可选）]$(RESET)\n"
 	@printf "  $(CYAN)make commit | review | push | summary$(RESET)   调用 .claude/commands/*.sh\n"
 
@@ -123,15 +125,15 @@ init: ## 一键派生新工程：make init NAME=motion_planner
 
 install: ## 检查本地工具链完整性并安装本地 Git hooks（不执行 sudo）
 	@printf "$(BOLD)>>> 检查本地研发工具链...$(RESET)\n"
-	@for tool in cmake g++ make clang-format clang-tidy doxygen pre-commit gitlint; do \
+	@for tool in cmake g++ make clang-format clang-tidy include-what-you-use doxygen pre-commit gitlint; do \
 		if command -v $$tool >/dev/null 2>&1; then \
-			printf "  $(GREEN)[OK]$(RESET)      %-14s -> %s\n" "$$tool" "$$(command -v $$tool)"; \
+			printf "  $(GREEN)[OK]$(RESET)      %-21s -> %s\n" "$$tool" "$$(command -v $$tool)"; \
 		else \
-			printf "  $(YELLOW)[MISSING]$(RESET) %-14s\n" "$$tool"; \
+			printf "  $(YELLOW)[MISSING]$(RESET) %-21s\n" "$$tool"; \
 		fi; \
 	done
 	@printf "\n$(BOLD)提示：$(RESET)若缺失可选工具，可按需通过系统包管理器或 Conda 安装（本命令不执行 sudo）：\n"
-	@printf "  apt:   sudo apt-get install -y clang-format clang-tidy doxygen\n"
+	@printf "  apt:   sudo apt-get install -y clang-format clang-tidy iwyu doxygen\n"
 	@printf "  pip:   pip install --user pre-commit gitlint\n\n"
 	@if [ -d .git ] && command -v pre-commit >/dev/null 2>&1; then \
 		pre-commit install --hook-type pre-commit --hook-type commit-msg; \
@@ -239,6 +241,21 @@ tidy-all: ## 对全库源码运行 clang-tidy 静态分析
 	@if [ ! -f "$(DEBUG_DIR)/compile_commands.json" ]; then $(MAKE) build; fi
 	clang-tidy -p $(DEBUG_DIR) --header-filter='^(include|src)/' --extra-arg=-Wno-unknown-warning-option $(SRC_CPP_FILES)
 
+iwyu: ## 对变更文件运行增量 IWYU 头文件依赖检查
+	@if ! command -v include-what-you-use >/dev/null 2>&1; then \
+		printf "$(YELLOW)[SKIP]$(RESET) 未检测到 include-what-you-use，跳过头文件依赖检查。\n"; \
+	else \
+		command -v python3 >/dev/null 2>&1 || { printf "$(RED)[ERROR]$(RESET) iwyu 需要 python3。\n"; exit 1; }; \
+		if [ ! -f "$(DEBUG_DIR)/compile_commands.json" ]; then $(MAKE) build; fi; \
+		python3 .harness/run-iwyu.py --build-dir $(DEBUG_DIR) --jobs $(JOBS) --optional; \
+	fi
+
+iwyu-all: ## 对全库源码运行 IWYU 头文件依赖检查
+	@command -v include-what-you-use >/dev/null 2>&1 || { printf "$(RED)[ERROR]$(RESET) 未找到 include-what-you-use\n"; exit 1; }
+	@command -v python3 >/dev/null 2>&1 || { printf "$(RED)[ERROR]$(RESET) iwyu-all 需要 python3。\n"; exit 1; }
+	@if [ ! -f "$(DEBUG_DIR)/compile_commands.json" ]; then $(MAKE) build; fi
+	python3 .harness/run-iwyu.py --build-dir $(DEBUG_DIR) --jobs $(JOBS) --all
+
 doxygen: ## 严格校验 include/ 公共头文件注释
 	@if ! command -v doxygen >/dev/null 2>&1; then \
 		printf "$(YELLOW)[SKIP]$(RESET) 未检测到 doxygen，跳过注释校验。\n"; \
@@ -273,7 +290,7 @@ tsan: ## TSan 构建并运行全量单测
 	cmake --build $(TSAN_DIR) -j $(JOBS)
 	cd $(TSAN_DIR) && ctest --output-on-failure
 
-check: check-format arch-check build test doxygen tidy ## 一键提交前自检
+check: check-format arch-check build test doxygen tidy iwyu ## 一键提交前自检
 	@printf "$(GREEN)$(BOLD)[PASS] 本地提交前全量自检通过！$(RESET)\n"
 
 # ==============================================================================

@@ -1,6 +1,7 @@
 #include <cmath>
-#include <iostream>
+#include <cstdint>
 #include <stdexcept>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -11,6 +12,8 @@
 
 #ifdef MY_PROJECT_USE_GTEST
 #include <gtest/gtest.h>
+#else
+#include <iostream>
 #endif
 
 namespace {

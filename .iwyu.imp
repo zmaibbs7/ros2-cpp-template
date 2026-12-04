@@ -1,0 +1,28 @@
+# ==============================================================================
+# include-what-you-use (IWYU) 头文件映射配置
+#
+# 用途：
+#   将三方库的私有内部头文件（private headers）映射至官方对外聚合头文件
+#   （public headers），避免 IWYU 误报要求用户直接包含 `gtest/internal/...`
+#   或 `benchmark/export.h` 等非公开内部实现头。
+#
+# 下游项目扩展方式：
+#   在下方 JSON 数组中追加规则（支持 `#` 行注释与 `@` 开头的 POSIX ERE 正则）：
+#     { "include": ["@[\"<]your_lib/detail/.*[\">]", "private", "<your_lib/your_lib.hpp>", "public"] }
+#   或映射特定符号：
+#     { "symbol": ["YourSymbol", "private", "<your_lib/your_lib.hpp>", "public"] }
+#   参考文档：include-what-you-use 官方 IWYUMappings 说明。
+# ==============================================================================
+[
+  # GoogleTest: 将 gtest-*/gtest_*/internal 私有头映射至公共聚合头 <gtest/gtest.h>
+  { "include": ["@[\"<]gtest/gtest-.*\\.h[\">]", "private", "<gtest/gtest.h>", "public"] },
+  { "include": ["@[\"<]gtest/gtest_.*\\.h[\">]", "private", "<gtest/gtest.h>", "public"] },
+  { "include": ["@[\"<]gtest/internal/.*[\">]", "private", "<gtest/gtest.h>", "public"] },
+
+  # Google Benchmark: 将内部及子头文件映射至公共聚合头 <benchmark/benchmark.h>
+  { "include": ["@[\"<]benchmark/benchmark_.*\\.h[\">]", "private", "<benchmark/benchmark.h>", "public"] },
+  { "include": ["@[\"<]benchmark/export\\.h[\">]", "private", "<benchmark/benchmark.h>", "public"] },
+  { "include": ["@[\"<]benchmark/macros\\.h[\">]", "private", "<benchmark/benchmark.h>", "public"] },
+  { "include": ["@[\"<]benchmark/reporter\\.h[\">]", "private", "<benchmark/benchmark.h>", "public"] },
+  { "include": ["@[\"<]benchmark/internal/.*[\">]", "private", "<benchmark/benchmark.h>", "public"] }
+]

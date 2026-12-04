@@ -4,7 +4,7 @@
 
 ## 1. 基线与全量门禁通过
 
-- [ ] `make check` 全绿通过（依次覆盖 `check-format`、`arch-check`、`build`、`test`、`doxygen`、`tidy`）；
+- [ ] `make check` 全绿通过（依次覆盖 `check-format`、`arch-check`、`build`、`test`、`doxygen`、`tidy`、`iwyu`）；
 - [ ] 若改动涉及内存管理、原始指针、容器生命周期或 `client` PImpl 资源释放：已额外跑通 `make asan`；
 - [ ] 若改动涉及多线程、`std::mutex`、`std::atomic` 或异步状态机：已额外跑通 `make tsan`；
 - [ ] 若改动涉及核心计算热路径：已跑 `make bench` 确认无明显性能回退。

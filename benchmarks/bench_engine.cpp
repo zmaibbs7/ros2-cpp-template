@@ -1,7 +1,3 @@
-#include <chrono>
-#include <cstdint>
-#include <iostream>
-
 #include "my_project/core/engine.hpp"
 
 #ifdef MY_PROJECT_USE_GBENCH
@@ -17,6 +13,10 @@ static void BM_EngineStep(benchmark::State& state) {
 BENCHMARK(BM_EngineStep);
 
 #else
+
+#include <chrono>
+#include <cstdint>
+#include <iostream>
 
 int main() {
   constexpr std::uint64_t kIterations = 1000000;

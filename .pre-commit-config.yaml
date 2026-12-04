@@ -52,6 +52,22 @@ repos:
         language: system
         files: ^(include|src|apps|tests|benchmarks|examples)/.*\.(h|hpp|c|cc|cpp)$
 
+      - id: iwyu
+        name: iwyu (incremental include-what-you-use)
+        entry: >
+          bash -euo pipefail -c '
+            command -v include-what-you-use >/dev/null 2>&1 || { echo "[ERROR] include-what-you-use not found"; exit 1; }
+            if [ ! -f build/debug/compile_commands.json ]; then
+              echo "[pre-commit] build/debug/compile_commands.json missing; configuring build/debug..."
+              mkdir -p build && touch build/COLCON_IGNORE
+              cmake -S . -B build/debug -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
+              ln -sfn build/debug/compile_commands.json compile_commands.json
+            fi
+            python3 .harness/run-iwyu.py --build-dir build/debug "$@"
+          ' --
+        language: system
+        files: ^(include|src|apps|tests|benchmarks|examples)/.*\.(h|hpp|c|cc|cpp)$
+
       - id: doxygen-check-docs
         name: doxygen (public API comment gate)
         entry: >

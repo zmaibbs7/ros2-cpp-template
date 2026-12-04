@@ -30,6 +30,7 @@ KNOWN_TOP_FILES = {
     ".pre-commit-config.yaml",
     ".clang-format",
     ".clang-tidy",
+    ".iwyu.imp",
     ".gitlint",
     ".gitignore",
 }
